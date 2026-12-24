@@ -1,0 +1,88 @@
+name: ClawSweeper dispatch
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Exact open pull request number
+        required: true
+        type: string
+      publish:
+        description: Publish review state
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  bind:
+    if: >-
+      vars.CLAWSWEEPER_SPARK_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      requested: ${{ steps.live.outputs.requested }}
+      pr_number: ${{ steps.live.outputs.pr_number }}
+      base_sha: ${{ steps.live.outputs.base_sha }}
+      head_sha: ${{ steps.live.outputs.head_sha }}
+      publish: ${{ steps.live.outputs.publish }}
+    steps:
+      - name: Bind request to the current pull request
+        id: live
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_REPO: dinkuskit/signifyd
+          TARGET_ID: '1509568924'
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          MANUAL_PUBLISH: ${{ inputs.publish }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PYBIND'
+          import json, os, re, subprocess
+          def get(path):
+              return json.loads(subprocess.check_output(['gh', 'api', path], text=True))
+          repo = get('repos/' + os.environ['TARGET_REPO'])
+          if str(repo['id']) != os.environ['TARGET_ID']: raise SystemExit('Repository identity changed')
+          number = os.environ['PR_NUMBER']
+          if not re.fullmatch(r'[1-9][0-9]*', number): raise SystemExit('Invalid pull request number')
+          pull = get(f"repos/{os.environ['TARGET_REPO']}/pulls/{number}")
+          if pull['state'] != 'open' or pull['draft']: raise SystemExit('Pull request is not ready')
+          if pull['base']['repo']['id'] != repo['id'] or pull['base']['ref'] != repo['default_branch']:
+              raise SystemExit('Pull request target changed')
+          if pull['head']['repo']['id'] != repo['id']: raise SystemExit('External pull request refused')
+          base, head = pull['base']['sha'], pull['head']['sha']
+          if any(not re.fullmatch(r'[0-9a-f]{40}', sha) for sha in (base, head)):
+              raise SystemExit('Invalid source revision')
+          publish = 'false' if os.environ.get('MANUAL_PUBLISH') != 'true' else 'true'
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'requested=true\npr_number={number}\nbase_sha={base}\nhead_sha={head}\npublish={publish}\n')
+          PYBIND
+
+  review:
+    needs: bind
+    if: needs.bind.outputs.requested == 'true'
+    concurrency:
+      group: ${{ github.repository }}-clawsweeper-${{ needs.bind.outputs.pr_number }}
+      cancel-in-progress: true
+    permissions: {}
+    uses: dinkuskit/clawsweeper/.github/workflows/dinkuskit-native-canary.yml@b2dd2b5b3fe978645e954f8544612249e77e2891
+    with:
+      target_repository: signifyd
+      target_repository_id: '1509568924'
+      pr_number: ${{ needs.bind.outputs.pr_number }}
+      expected_base_sha: ${{ needs.bind.outputs.base_sha }}
+      expected_head_sha: ${{ needs.bind.outputs.head_sha }}
+      publish: ${{ needs.bind.outputs.publish == 'true' }}
+    secrets:
+      CLAWSWEEPER_DISPATCH_TOKEN: ${{ secrets.CLAWSWEEPER_DISPATCH_TOKEN }}
+      CLAWSWEEPER_DO_QUEUE_SECRET: ${{ secrets.CLAWSWEEPER_DO_QUEUE_SECRET }}

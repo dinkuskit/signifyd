@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.tmp/
+.emdash-release/
+.artifacts/
+.env
+.env.*
+!.env.example
+runs/scaffold/PROOF.md
