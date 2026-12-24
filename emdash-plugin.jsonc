@@ -1,0 +1,52 @@
+{
+  "$schema": "./node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+  "slug": "dinkus-signifyd",
+  "publisher": "did:plc:ekk4pjmkh3k3ql2kfoex3qt4",
+  "name": "DinkusKit Signifyd",
+  "description": "Fraud protection and chargeback guarantee for DinkusKit Commerce stores on EmDash via Signifyd API v3.",
+  "keywords": ["fraud protection", "chargebacks", "commerce", "Signifyd"],
+  "license": "MIT",
+  "author": {
+    "name": "DinkusKit",
+    "url": "https://dinkuskit.com"
+  },
+  "security": {
+    "url": "https://github.com/dinkuskit/signifyd/security"
+  },
+  "repo": "https://github.com/dinkuskit/signifyd",
+  "capabilities": ["network:request"],
+  "allowedHosts": ["api.signifyd.com"],
+  "storage": {
+    "cases": {
+      "indexes": ["orderId", "caseId", "decision", "updatedAt"],
+      "uniqueIndexes": ["orderId"]
+    }
+  },
+  "admin": {
+    "pages": [
+      { "path": "/signifyd", "label": "Signifyd", "icon": "shield" }
+    ],
+    "settingsSchema": {
+      "apiKey": { "type": "secret", "label": "Signifyd API key" },
+      "mode": {
+        "type": "select",
+        "label": "Screening mode",
+        "default": "off",
+        "options": [
+          { "value": "off", "label": "Off" },
+          { "value": "sandbox", "label": "Sandbox" },
+          { "value": "live", "label": "Live" }
+        ]
+      },
+      "checkpoint": {
+        "type": "select",
+        "label": "Screening checkpoint",
+        "default": "sale",
+        "options": [
+          { "value": "sale", "label": "Sale" },
+          { "value": "checkout", "label": "Checkout" }
+        ]
+      }
+    }
+  }
+}
