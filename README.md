@@ -9,7 +9,7 @@ It needs a Signifyd account for provider screening.
 
 ## Try it locally
 
-Use Node 24.22.0. The [plugin tests](tests/plugin.test.mjs) cover orders
+Use Node 24.22.0. The [plugin tests](https://github.com/dinkuskit/signifyd/blob/main/tests/plugin.test.mjs) cover orders
 with and without a screening case. You can run them without submitting a live order.
 
 ```sh
