@@ -1,23 +1,37 @@
-# @dinkuskit/signifyd
+# DinkusKit Signifyd
 
-Signifyd API v3 fraud screening and chargeback guarantee for DinkusKit Commerce stores running EmDash 1.8.0. The plugin sends sale or checkout events directly from its sandbox to Signifyd, stores decisions in its own collection, and records fulfillment events before shipment workflows proceed.
+Check a Signifyd fraud screening decision before shipping an order from
+[DinkusKit Commerce](https://github.com/dinkuskit/commerce). Your store
+decides how to handle the result.
 
-## How it works
+**Alpha.** This plugin targets the EmDash 1.8.0 sandbox and Signifyd API v3.
+It needs a Signifyd account for provider screening.
 
-- Commerce sends `order.paid` and `order.shipped` events to the private `courier/inbox` route. Screening can be disabled, set to sandbox, or set to live in the Signifyd admin page.
-- The merchant's Signifyd API key is stored as an encrypted plugin secret and sent only to `api.signifyd.com` using HTTP Basic authentication.
-- A store can forward the exact raw bytes and Signifyd webhook headers to the private `webhook/ingest` route. The plugin verifies `SIGNIFYD-SEC-HMAC-SHA256` before applying an idempotent decision update.
-- The private `decision/read` route returns the current `ACCEPT`, `HOLD`, `REJECT`, `PENDING`, or `UNSCREENED` state for order workflows.
-- The optional `@dinkuskit/signifyd/store` helper provides Signifyd device-fingerprint script attributes, random session IDs, and webhook header extraction without inline script execution.
+## Try it locally
 
-The package targets `emdash@1.8.0` and the EmDash sandbox. It does not require an intermediary service.
-
-## Development
-
-Requires Node `24.22.0`.
+Use Node 24.22.0. The [plugin tests](tests/plugin.test.mjs) cover orders
+with and without a screening case. You can run them without submitting a live order.
 
 ```sh
-npm install
+npm ci --ignore-scripts
 npm run typecheck
 npm test
 ```
+
+## Connect a store
+
+- Select **Off**, **Sandbox** or **Live** in the Signifyd admin page.
+  Start with **Sandbox** for integration testing. The plugin stores the
+  API key in encrypted settings and sends it only to `api.signifyd.com`.
+- Deliver `order.paid` and `order.shipped` events through the private
+  `courier/inbox` route. The plugin keeps cases in its own storage.
+- Forward the original webhook body and Signifyd headers to `webhook/ingest`.
+  The plugin checks `SIGNIFYD-SEC-HMAC-SHA256` before applying an update.
+  Repeating the same update has no further effect.
+- Read `decision/read` from the store’s order workflow. The result can be
+  `ACCEPT`, `HOLD`, `REJECT`, `PENDING` or `UNSCREENED`.
+
+The optional [store helper](src/store.mjs) supplies device fingerprint
+script attributes, session IDs and webhook header extraction.
+
+[DinkusKit](https://github.com/dinkuskit) · [Plugin manifest](emdash-plugin.jsonc)
